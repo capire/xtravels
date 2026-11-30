@@ -3,7 +3,7 @@ const cds = require('@sap/cds')
 module.exports = class TravelAgentService extends cds.ApplicationService {
   async init() {
 
-    const { Travels } = cds.entities ('sap.capire.travels')
+    const { Travels, Bookings: BookingEntity } = cds.entities ('sap.capire.travels')
 
     /**
      * Handle the "createTravel" action. It calculates the trip's start and end dates
@@ -18,6 +18,9 @@ module.exports = class TravelAgentService extends cds.ApplicationService {
         ID, Agency_ID:'070666', BeginDate, EndDate, ...req.data,
         Bookings: Bookings.map((b,i) => ({ ...b, Pos:i+1 }))
       })
+      const [{ FlightPriceSum = 0 } = {}] = await SELECT `coalesce(sum(FlightPrice),0) as FlightPriceSum`.from(BookingEntity).where({ Travel_ID: ID })
+      const TotalPrice = (req.data.BookingFee || 0) + FlightPriceSum
+      await UPDATE(Travels, ID).with({ TotalPrice })
       return { ID, BeginDate, EndDate }
     })
 
