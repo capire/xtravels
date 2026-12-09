@@ -130,6 +130,12 @@ class TravelService extends cds.ApplicationService {
     this.on ('DELETE', Bookings.drafts,    (..._) => update_totals (..._, 'ID'))
     this.on ('DELETE', Supplements.drafts, (..._) => update_totals (..._, 'ID'))
 
+    const db = cds.entities ('sap.capire.travels')
+    this.after ('CREATE', Travels, async (_, req) => {
+      const { ID } = req.data
+      await recalculate_totals (ID, db.Travels, db.Bookings, db.Bookings.elements.Supplements._target)
+    })
+
     async function update_totals (req, next, ...fields) {
       // Exit early if no relevant data changed
       if (!fields.some (field => field in req.data)) return next()
@@ -140,9 +146,13 @@ class TravelService extends cds.ApplicationService {
         req.target === Supplements.drafts ? await SELECT.one `up_.Travel.ID as ID` .from (req.subject) :
         req.target === Bookings.drafts ? await SELECT.one `Travel.ID as ID` .from (req.subject) :
         req.target === Travels.drafts ? req.data : cds.error (`No travel found for ${req.subject}`)
-      await cds.run (`UPDATE ${Travels.drafts} as t SET TotalPrice = coalesce (BookingFee,0)
-        + ( SELECT coalesce (sum(FlightPrice),0) from ${Bookings.drafts} where Travel_ID = t.ID )
-        + ( SELECT coalesce (sum(Price),0) from ${Supplements.drafts} where up__Travel_ID = t.ID )
+      await recalculate_totals (TravelID, Travels.drafts, Bookings.drafts, Supplements.drafts)
+    }
+
+    async function recalculate_totals (TravelID, travels, bookings, supplements) {
+      await cds.db.run (`UPDATE ${travels} as t SET TotalPrice = coalesce (BookingFee,0)
+        + ( SELECT coalesce (sum(FlightPrice),0) from ${bookings} where Travel_ID = t.ID )
+        + ( SELECT coalesce (sum(Price),0) from ${supplements} where up__Travel_ID = t.ID )
       WHERE ID = ?`, [TravelID])
     }
   }
