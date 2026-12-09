@@ -8,7 +8,6 @@
     "test": "cds test"
   },
   "dependencies": {
-    "@cap-js/mcp": ">=1",
     "@capire/common": "*",
     "@capire/s4": "*",
     "@capire/xflights-data": "*",
