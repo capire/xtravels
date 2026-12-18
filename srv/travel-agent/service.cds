@@ -21,7 +21,7 @@ namespace sap.capire.travels;
    * Returns the newly created Travel's ID and calculated BeginDate and EndDate.
    */
   @agent.hitl
-  @requires: 'authenticated-user'
+  @requires: ['processor', 'admin']
   action createTravel (
 
     /**
